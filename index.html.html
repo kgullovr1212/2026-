@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2026 전국 문화도시 박람회 · 굿즈 추첨</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --paper:#FAF6EC;
+    --paper-deep:#F2EADA;
+    --ink:#211C14;
+    --indigo:#2A3EB1;
+    --indigo-deep:#1D2C86;
+    --jade:#1F9D75;
+    --marigold:#E8A23B;
+    --vermillion:#E1503F;
+    --plum:#8355A8;
+    --rose:#DD7592;
+    --line:rgba(33,28,20,0.12);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:var(--paper);
+    font-family:"Noto Sans KR", sans-serif;
+    color:var(--ink);
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  /* Bojagi-inspired patchwork corners */
+  .patch{
+    position:fixed;
+    z-index:0;
+    opacity:0.5;
+    pointer-events:none;
+  }
+  .patch svg{display:block;}
+  .patch.tl{top:-40px; left:-60px; width:280px;}
+  .patch.br{bottom:-60px; right:-60px; width:320px; transform:rotate(180deg);}
+
+  .wrap{
+    position:relative;
+    z-index:1;
+    max-width:1180px;
+    margin:0 auto;
+    padding:34px 24px 60px;
+  }
+
+  header{
+    text-align:center;
+    margin-bottom:34px;
+  }
+  .eyebrow{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:0.14em;
+    color:var(--indigo-deep);
+    background:rgba(42,62,177,0.08);
+    border:1px solid rgba(42,62,177,0.25);
+    border-radius:999px;
+    padding:6px 16px;
+    margin-bottom:16px;
+  }
+  h1{
+    font-family:"Black Han Sans", sans-serif;
+    font-weight:400;
+    font-size:clamp(32px, 5.4vw, 54px);
+    line-height:1.18;
+    margin:0 0 10px;
+    color:var(--ink);
+  }
+  h1 span{color:var(--vermillion);}
+  .sub{
+    font-size:16px;
+    color:rgba(33,28,20,0.62);
+    margin:0;
+  }
+
+  /* Draw stage */
+  .stage{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+    padding:38px 20px 42px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:28px;
+    box-shadow:0 18px 40px -20px rgba(33,28,20,0.25);
+    margin-bottom:38px;
+    position:relative;
+  }
+
+  .capsule-wrap{ position:relative; width:200px; height:200px; }
+  .capsule{
+    width:200px; height:200px;
+    border-radius:50%;
+    background:
+      radial-gradient(circle at 32% 28%, rgba(255,255,255,0.9), rgba(255,255,255,0) 40%),
+      conic-gradient(from 210deg, var(--indigo), var(--plum) 30%, var(--vermillion) 55%, var(--marigold) 75%, var(--indigo) 100%);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow: inset 0 -10px 24px rgba(0,0,0,0.18), 0 14px 30px -12px rgba(42,62,177,0.55);
+    transition: transform .18s ease;
+  }
+  .capsule-inner{
+    width:150px; height:150px; border-radius:50%;
+    background:var(--paper);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: inset 0 4px 10px rgba(0,0,0,0.08);
+  }
+  #drawBtn{
+    appearance:none; border:none; cursor:pointer;
+    width:150px; height:150px; border-radius:50%;
+    background:linear-gradient(180deg, #fff, var(--paper-deep));
+    font-family:"Black Han Sans", sans-serif;
+    font-size:26px;
+    color:var(--indigo-deep);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:2px;
+    transition: transform .12s ease, box-shadow .12s ease;
+    box-shadow: 0 6px 0 rgba(29,44,134,0.18);
+  }
+  #drawBtn .icon{font-size:34px; margin-bottom:2px;}
+  #drawBtn:active:not(:disabled){ transform:translateY(4px); box-shadow:0 2px 0 rgba(29,44,134,0.18); }
+  #drawBtn:disabled{ color:rgba(33,28,20,0.35); cursor:not-allowed; }
+
+  .capsule.shaking{ animation: shake .5s ease; }
+  @keyframes shake{
+    0%,100%{ transform:rotate(0deg); }
+    20%{ transform:rotate(-6deg); }
+    40%{ transform:rotate(6deg); }
+    60%{ transform:rotate(-4deg); }
+    80%{ transform:rotate(4deg); }
+  }
+
+  .hint{ font-size:14px; color:rgba(33,28,20,0.55); text-align:center; }
+  .total-left{
+    font-size:14px; font-weight:700; color:var(--indigo-deep);
+    background:rgba(42,62,177,0.08); border-radius:999px; padding:6px 16px;
+  }
+
+  .stage-top{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    width:100%;
+  }
+  #resetBtn{
+    appearance:none; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px;
+    font-family:"Noto Sans KR", sans-serif;
+    font-size:13px; font-weight:700; color:var(--vermillion);
+    background:rgba(225,80,63,0.08);
+    border:1px solid rgba(225,80,63,0.35);
+    border-radius:999px; padding:6px 16px;
+    transition: background .15s ease, transform .1s ease;
+    position:fixed; bottom:16px; right:16px; z-index:5;
+    box-shadow:0 6px 16px -6px rgba(33,28,20,0.3);
+  }
+  #resetBtn:hover{ background:rgba(225,80,63,0.16); }
+  #resetBtn:active{ transform:scale(0.96); }
+
+  #exportBtn{
+    appearance:none; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px;
+    font-family:"Noto Sans KR", sans-serif;
+    font-size:13px; font-weight:700; color:var(--jade);
+    background:rgba(31,157,117,0.08);
+    border:1px solid rgba(31,157,117,0.35);
+    border-radius:999px; padding:6px 16px;
+    transition: background .15s ease, transform .1s ease;
+    position:fixed; bottom:62px; right:16px; z-index:5;
+    box-shadow:0 6px 16px -6px rgba(33,28,20,0.3);
+  }
+  #exportBtn:hover{ background:rgba(31,157,117,0.16); }
+  #exportBtn:active{ transform:scale(0.96); }
+
+  .soldout-banner{
+    display:none;
+    text-align:center;
+    font-weight:700;
+    color:var(--vermillion);
+    font-size:16px;
+  }
+
+  /* Prize grid */
+  .grid-title{
+    font-size:14px; font-weight:700; letter-spacing:0.08em; color:rgba(33,28,20,0.5);
+    margin:0 0 14px 2px;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
+    gap:14px;
+  }
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:16px 14px 14px;
+    position:relative;
+    overflow:hidden;
+    transition: opacity .3s ease, transform .3s ease;
+  }
+  .card .bar{ position:absolute; top:0; left:0; right:0; height:6px; }
+  .card .emoji{ font-size:30px; display:block; margin-bottom:10px; }
+  .card .name{ font-weight:700; font-size:15px; margin-bottom:6px; }
+  .card .count{ font-size:13px; color:rgba(33,28,20,0.6); }
+  .card .count b{ color:var(--ink); font-size:16px; }
+  .card .track{
+    margin-top:10px; height:6px; border-radius:999px; background:rgba(33,28,20,0.08); overflow:hidden;
+  }
+  .card .track i{ display:block; height:100%; border-radius:999px; }
+  .card.sold{ opacity:0.45; }
+  .card .badge{
+    display:none;
+    position:absolute; top:12px; right:12px;
+    background:var(--ink); color:#fff; font-size:11px; font-weight:700;
+    padding:3px 9px; border-radius:999px;
+  }
+  .card.sold .badge{ display:inline-block; }
+
+  /* Result overlay */
+  .overlay{
+    position:fixed; inset:0; z-index:50;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(33,28,20,0.55);
+    opacity:0; pointer-events:none;
+    transition:opacity .25s ease;
+  }
+  .overlay.show{ opacity:1; pointer-events:auto; }
+  .result-card{
+    background:#fff;
+    border-radius:26px;
+    padding:40px 34px 32px;
+    width:min(380px, 90vw);
+    text-align:center;
+    transform:scale(.85);
+    transition:transform .3s cubic-bezier(.2,1.4,.4,1);
+    position:relative;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.4);
+  }
+  .overlay.show .result-card{ transform:scale(1); }
+  .fanfare{ font-size:46px; margin-bottom:6px; display:block; animation: pop .5s ease; }
+  @keyframes pop{
+    0%{ transform:scale(0.4) rotate(-10deg); opacity:0; }
+    60%{ transform:scale(1.15) rotate(4deg); opacity:1; }
+    100%{ transform:scale(1) rotate(0deg); }
+  }
+  .congrats{
+    font-family:"Black Han Sans", sans-serif;
+    font-size:28px; color:var(--vermillion); margin:2px 0 14px;
+  }
+  .prize-emoji{ font-size:64px; margin-bottom:10px; }
+  .prize-name{ font-size:20px; font-weight:700; margin-bottom:4px; }
+  .prize-remain{ font-size:13px; color:rgba(33,28,20,0.55); margin-bottom:22px; }
+  .close-btn{
+    appearance:none; border:none; cursor:pointer;
+    background:var(--indigo); color:#fff; font-weight:700;
+    font-size:15px; padding:12px 28px; border-radius:999px;
+    font-family:"Noto Sans KR", sans-serif;
+  }
+
+  .confetti{
+    position:fixed; inset:0; z-index:49; pointer-events:none; overflow:hidden;
+  }
+  .confetti i{
+    position:absolute; top:-20px; width:9px; height:14px; opacity:0.9;
+    animation: fall linear forwards;
+    border-radius:2px;
+  }
+  @keyframes fall{
+    to{ transform:translateY(110vh) rotate(540deg); opacity:0.3; }
+  }
+
+  footer{
+    text-align:center; margin-top:40px; font-size:12px; color:rgba(33,28,20,0.4);
+  }
+  @media (prefers-reduced-motion: reduce){
+    .capsule.shaking, .fanfare, .confetti i{ animation:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="patch tl">
+  <svg width="280" height="220" viewBox="0 0 280 220">
+    <rect x="0" y="0" width="90" height="90" fill="#1F9D75" opacity="0.5" transform="rotate(8 45 45)"/>
+    <rect x="60" y="40" width="70" height="70" fill="#E1503F" opacity="0.45" transform="rotate(-6 95 75)"/>
+    <rect x="10" y="90" width="60" height="60" fill="#E8A23B" opacity="0.5" transform="rotate(12 40 120)"/>
+    <rect x="100" y="10" width="55" height="55" fill="#2A3EB1" opacity="0.4" transform="rotate(-10 127 37)"/>
+  </svg>
+</div>
+<div class="patch br">
+  <svg width="320" height="240" viewBox="0 0 320 240">
+    <rect x="0" y="0" width="100" height="100" fill="#8355A8" opacity="0.4" transform="rotate(10 50 50)"/>
+    <rect x="70" y="50" width="80" height="80" fill="#DD7592" opacity="0.45" transform="rotate(-8 110 90)"/>
+    <rect x="20" y="110" width="70" height="70" fill="#1F9D75" opacity="0.4" transform="rotate(14 55 145)"/>
+  </svg>
+</div>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">2026 전국 문화도시 박람회 익산 홍보부스</span>
+    <h1>랜덤 굿즈 <span>추첨</span></h1>
+    <p class="sub">행운을 당신의 손끝으로 잡아보세요!</p>
+  </header>
+
+  <section class="stage">
+    <div class="stage-top">
+      <div class="total-left" id="totalLeft" style="display:none;">전체 남은 수량 657개</div>
+    </div>
+
+    <div class="capsule-wrap">
+      <div class="capsule" id="capsule">
+        <div class="capsule-inner">
+          <button id="drawBtn" onclick="draw()">
+            <span class="icon">🎁</span>
+            추첨하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p class="hint" id="hintText">버튼을 눌러 굿즈를 뽑아보세요</p>
+    <p class="soldout-banner" id="soldoutBanner">모든 굿즈가 소진되었습니다. 참여해주셔서 감사합니다! 🙏</p>
+  </section>
+
+  <p class="grid-title" style="display:none;">굿즈 현황</p>
+  <div class="grid" id="grid" style="display:none;"></div>
+
+  <footer>2026 전국 문화도시 박람회 홍보부스 이벤트 · 굿즈 추첨 시스템</footer>
+</div>
+
+
+<button id="resetBtn" onclick="resetAll()" title="수량 초기화">↺ 초기화</button>
+<button id="exportBtn" onclick="exportExcel()" title="소진 기록 엑셀 다운로드">⬇ 엑셀 다운로드</button>
+
+<div class="overlay" id="overlay">
+  <div class="result-card">
+    <span class="fanfare" id="fanfareEmoji">🎉📯🎊</span>
+    <div class="congrats">축하합니다!</div>
+    <div class="prize-emoji" id="prizeEmoji">🎁</div>
+    <div class="prize-name" id="prizeName">굿즈 이름</div>
+    <div class="prize-remain" id="prizeRemain">남은 수량 0개</div>
+    <button class="close-btn" onclick="closeOverlay()">확인</button>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "cultureCityExpo2026_goodsStock";
+  const LOG_KEY = "cultureCityExpo2026_drawLog";
+
+  const initialItems = [
+    { id:"waterbag",   name:"방수백",   total:78,  emoji:"🎒", color:"var(--jade)" },
+    { id:"toothbrush", name:"칫솔세트", total:120, emoji:"🪥", color:"var(--marigold)" },
+    { id:"tarpbag",    name:"타포린백", total:100, emoji:"👜", color:"var(--vermillion)" },
+    { id:"umbrella",   name:"우양산",   total:39,  emoji:"☂️", color:"var(--plum)" },
+    { id:"soap",       name:"비누",     total:320, emoji:"🧼", color:"var(--rose)" },
+  ];
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return initialItems.map(i => ({...i, remain:i.total}));
+      const saved = JSON.parse(raw);
+      return initialItems.map(i => {
+        const match = saved.find(s => s.id === i.id);
+        return { ...i, remain: match ? Math.min(match.remain, i.total) : i.total };
+      });
+    }catch(e){
+      return initialItems.map(i => ({...i, remain:i.total}));
+    }
+  }
+
+  function saveState(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.map(i => ({id:i.id, remain:i.remain}))));
+  }
+
+  function loadLog(){
+    try{
+      const raw = localStorage.getItem(LOG_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){
+      return [];
+    }
+  }
+
+  function saveLog(){
+    localStorage.setItem(LOG_KEY, JSON.stringify(drawLog));
+  }
+
+  function addLogEntry(itemName){
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const dateStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+    const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    drawLog.push({ date: dateStr, time: timeStr, name: itemName });
+    saveLog();
+  }
+
+  function exportExcel(){
+    if(typeof XLSX === "undefined"){
+      alert("엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.");
+      return;
+    }
+    if(drawLog.length === 0){
+      alert("아직 소진 기록이 없습니다.");
+      return;
+    }
+    const rows = [["일자", "시간", "품목"], ...drawLog.map(r => [r.date, r.time, r.name])];
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{wch:12},{wch:10},{wch:16}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "소진기록");
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const fname = `굿즈소진기록_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;
+    XLSX.writeFile(wb, fname);
+  }
+
+  let items = loadState();
+  let drawLog = loadLog();
+  let drawing = false;
+
+  const grid = document.getElementById("grid");
+  const drawBtn = document.getElementById("drawBtn");
+  const capsule = document.getElementById("capsule");
+  const totalLeftEl = document.getElementById("totalLeft");
+  const hintText = document.getElementById("hintText");
+  const soldoutBanner = document.getElementById("soldoutBanner");
+
+  function totalRemain(){
+    return items.reduce((sum, i) => sum + i.remain, 0);
+  }
+
+  function render(){
+    grid.innerHTML = "";
+    items.forEach(item => {
+      const pct = Math.round((item.remain / item.total) * 100);
+      const sold = item.remain <= 0;
+      const card = document.createElement("div");
+      card.className = "card" + (sold ? " sold" : "");
+      card.innerHTML = `
+        <div class="bar" style="background:${item.color}"></div>
+        <span class="badge">품절</span>
+        <span class="emoji">${item.emoji}</span>
+        <div class="name">${item.name}</div>
+        <div class="count"><b>${item.remain}</b> / ${item.total}개</div>
+        <div class="track"><i style="width:${pct}%; background:${item.color}"></i></div>
+      `;
+      grid.appendChild(card);
+    });
+
+    const left = totalRemain();
+    totalLeftEl.textContent = `전체 남은 수량 ${left}개`;
+
+    if(left <= 0){
+      drawBtn.disabled = true;
+      hintText.style.display = "none";
+      soldoutBanner.style.display = "block";
+    } else {
+      drawBtn.disabled = drawing;
+      hintText.style.display = "block";
+      soldoutBanner.style.display = "none";
+    }
+  }
+
+  function pickPrize(){
+    // Equal probability across every item that still has stock,
+    // regardless of remaining quantity — so a 39-count prize has the
+    // same odds per draw as a 320-count prize.
+    const pool = items.filter(i => i.remain > 0);
+    if(pool.length === 0) return null;
+    const idx = Math.floor(Math.random() * pool.length);
+    return pool[idx];
+  }
+
+  function spawnConfetti(){
+    const colors = ["#2A3EB1","#1F9D75","#E8A23B","#E1503F","#8355A8","#DD7592"];
+    const layer = document.createElement("div");
+    layer.className = "confetti";
+    document.body.appendChild(layer);
+    for(let i=0;i<70;i++){
+      const piece = document.createElement("i");
+      piece.style.left = Math.random()*100 + "vw";
+      piece.style.background = colors[Math.floor(Math.random()*colors.length)];
+      piece.style.animationDuration = (2 + Math.random()*1.5) + "s";
+      piece.style.animationDelay = (Math.random()*0.4) + "s";
+      layer.appendChild(piece);
+    }
+    setTimeout(() => layer.remove(), 3800);
+  }
+
+  function draw(){
+    if(drawing) return;
+    const left = totalRemain();
+    if(left <= 0) return;
+
+    drawing = true;
+    drawBtn.disabled = true;
+    capsule.classList.add("shaking");
+
+    setTimeout(() => {
+      capsule.classList.remove("shaking");
+      const prize = pickPrize();
+      if(!prize){ drawing = false; render(); return; }
+
+      prize.remain -= 1;
+      saveState();
+      addLogEntry(prize.name);
+
+      document.getElementById("prizeEmoji").textContent = prize.emoji;
+      document.getElementById("prizeName").textContent = prize.name;
+      document.getElementById("prizeRemain").textContent = `남은 수량 ${prize.remain}개`;
+      document.getElementById("overlay").classList.add("show");
+      spawnConfetti();
+
+      render();
+      drawing = false;
+    }, 650);
+  }
+
+  function closeOverlay(){
+    document.getElementById("overlay").classList.remove("show");
+  }
+
+  function resetAll(){
+    if(!confirm("모든 굿즈 수량을 처음 상태로 초기화할까요?\n(담당자 전용 기능입니다)")) return;
+    items = initialItems.map(i => ({...i, remain:i.total}));
+    saveState();
+    render();
+  }
+
+  render();
+</script>
+</body>
+</html>
